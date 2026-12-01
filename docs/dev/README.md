@@ -97,6 +97,24 @@ tools\package.bat                               # build_x64\package\obs-nsuite-<
 - 디버그 심볼(`.pdb`)은 별도 ZIP으로 만들어 릴리스에 함께 올린다. 사용자에게는 필요 없지만, 크래시 보고서의 `obs-nsuite.dll+0x...` 주소를 함수와 소스 줄로 바꾸려면 그 릴리스를 만든 바로 그 빌드의 PDB가 있어야 한다. 다시 빌드한 PDB는 맞지 않으므로, 따로 보관하지 않고 릴리스에 둔다.
 - ZIP은 Windows 기본 `tar`(bsdtar)로 만든다.
 
+### 릴리스
+
+저장소는 GitHub의 릴리스 불변성(release immutability)을 켜 두었다(2026-12-02, v0.2.0 다음 릴리스부터 적용). 게시한 릴리스는 첨부 파일을 추가·교체·삭제할 수 없고 태그도 옮기거나 지울 수 없다. 릴리스를 지워도 같은 태그 이름은 다시 쓸 수 없다. 제목과 릴리스 노트는 게시한 뒤에도 고칠 수 있다. 그래서 게시하기 전에 모든 것을 확인하고, 게시한 뒤 문제를 찾으면 버전을 올려 새로 릴리스한다. 크래시 보고서에 맞는 PDB가 릴리스에 그대로 남는다는 보장도 여기서 나온다.
+
+1. 기능 브랜치를 `main`에 스쿼시 병합하고 `buildspec.json`의 `version`을 올린다. 태그와 ZIP 이름이 이 값을 따른다.
+2. `main`에서 구성·빌드하고 모든 테스트를 돌린다(CPU 테스트, `tests\run-gpu-test.bat`). 하나라도 실패하면 멈춘다.
+3. `tools\package.bat`으로 ZIP 두 개를 만든다.
+4. `main`을 push하고, 그 커밋에 태그 `v<버전>`(lightweight)을 붙여 push한다.
+5. 초안(draft)으로 만들면서 ZIP 두 개를 올린다. 초안은 아직 잠기지 않는다.
+   ```powershell
+   gh release create v<버전> --verify-tag --draft --title v<버전> --notes-file <노트 파일> `
+       build_x64\package\obs-nsuite-<버전>-windows-x64.zip build_x64\package\obs-nsuite-<버전>-windows-x64-pdb.zip
+   ```
+6. 초안의 노트와 첨부 파일을 확인한다. 이 단계까지는 무엇이든 고칠 수 있다.
+7. 게시한다: `gh release edit v<버전> --draft=false`. 게시하면 GitHub가 릴리스 증명(attestation)을 만든다. `gh release verify v<버전>`으로 확인할 수 있다.
+
+릴리스 노트는 바뀐 기능만 쓴다. 영어 절 다음에 `---`로 나누어 한국어 절을 둔다. 기능마다 한 줄 설명과 사용법 문서 링크를 달고, 설치는 "압축 파일 안의 `INSTALL.txt`를 참고" 한 줄로 끝낸다. OBS 사용자라면 아는 조작(소스 추가 등)이나 다른 제품 이름은 쓰지 않는다.
+
 ## 소스 구조
 
 ```
