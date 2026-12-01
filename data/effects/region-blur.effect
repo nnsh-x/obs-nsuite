@@ -1,0 +1,116 @@
+// Rectangle blur: block preparation and blend stages. The blur stage lives in
+// gaussian-blur.effect, the pull-push fill in pull-push.effect. Terms: src/filters/blur/blur-core.hpp.
+//
+//   Fill  - masking (Redact Blur) stage 1: the rectangle taken from the
+//           pull-push result, which is computed from ring pixels only; drawn
+//           over the rectangle only, into the frame itself
+//   Copy  - stage 2: block copied from the frame as-is
+//   Blend - stage 4: mix the blurred block back into the frame; drawn over
+//           the block only, into the frame itself
+//
+// Coordinates are integer pixels. rect = (x0, y0, x1, y1) is half-open;
+// block = rect grown by the feather width and clipped to the frame.
+
+// Contract with blur-filter.cpp (inputs, techniques, coordinates). Raise it
+// together with the filter's expected value whenever the contract changes,
+// so a mismatched file is rejected instead of drawing wrongly.
+uniform int effect_version = 1;
+
+uniform float4x4 ViewProj;
+uniform texture2d image;    // current full frame (Copy)
+uniform texture2d grid_tex; // pull-push result over `grid` (Fill only)
+// Blend only, block-local coords. Blend draws into the frame, so it cannot
+// read it; `prepared` holds the frame's pixels in the feather band.
+uniform texture2d blurred;  // blurred block
+uniform texture2d prepared; // block from Copy, before the blur
+
+uniform float4 rect;
+uniform float4 block;
+uniform float4 grid;    // x0, y0, x1, y1 (frame pixels)
+uniform int feather;
+uniform float quantize; // 255 for 8-bit frames, 0 to skip rounding
+
+struct VertData {
+	float4 pos : POSITION;
+	float2 uv : TEXCOORD0;
+};
+
+VertData VSDefault(VertData v_in)
+{
+	VertData vert_out;
+	vert_out.pos = mul(float4(v_in.pos.xyz, 1.0), ViewProj);
+	vert_out.uv = v_in.uv;
+	return vert_out;
+}
+
+// Draws the rectangle from the pull-push result (never the frame).
+float4 PSFill(VertData v_in) : TARGET
+{
+	float2 rect_size = rect.zw - rect.xy;
+	int2 local = int2(floor(v_in.uv * rect_size));
+	int x = int(rect.x) + local.x;
+	int y = int(rect.y) + local.y;
+
+	float4 v = grid_tex.Load(int3(x - int(grid.x), y - int(grid.y), 0));
+	return quantize > 0.0 ? floor(v * quantize + 0.5) / quantize : v;
+}
+
+// Draws the block copied from the frame unchanged.
+float4 PSCopy(VertData v_in) : TARGET
+{
+	float2 block_size = block.zw - block.xy;
+	int2 local = int2(floor(v_in.uv * block_size));
+	return image.Load(int3(int(block.x) + local.x, int(block.y) + local.y, 0));
+}
+
+// Draws the block (pixels outside it are not drawn and keep the frame's
+// values). Inside the rectangle (band_dist = 0): blurred value only. Feather
+// band: blur_mix = 1 - band_dist / (feather + 1) of blur, the rest original.
+// The frame's value comes from `prepared`, which Copy copied from the frame.
+float4 PSBlend(VertData v_in) : TARGET
+{
+	float2 block_size = block.zw - block.xy;
+	int2 local = int2(floor(v_in.uv * block_size));
+	int x = int(block.x) + local.x;
+	int y = int(block.y) + local.y;
+
+	// band_dist: Chebyshev distance to the rectangle, 0 inside it.
+	int gap_x = max(max(int(rect.x) - x, x - (int(rect.z) - 1)), 0);
+	int gap_y = max(max(int(rect.y) - y, y - (int(rect.w) - 1)), 0);
+	int band_dist = max(gap_x, gap_y);
+
+	float4 b = blurred.Load(int3(local, 0));
+	if (band_dist == 0)
+		return b;
+
+	float4 orig = prepared.Load(int3(local, 0));
+	float blur_mix = 1.0 - float(band_dist) / float(feather + 1);
+	return b * blur_mix + orig * (1.0 - blur_mix);
+}
+
+technique Fill
+{
+	pass
+	{
+		vertex_shader = VSDefault(v_in);
+		pixel_shader = PSFill(v_in);
+	}
+}
+
+technique Copy
+{
+	pass
+	{
+		vertex_shader = VSDefault(v_in);
+		pixel_shader = PSCopy(v_in);
+	}
+}
+
+technique Blend
+{
+	pass
+	{
+		vertex_shader = VSDefault(v_in);
+		pixel_shader = PSBlend(v_in);
+	}
+}

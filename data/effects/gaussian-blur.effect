@@ -1,0 +1,60 @@
+// Single-axis Gaussian blur over a sub-region of the bound texture.
+// Run twice (horizontal, then vertical) for a 2D Gaussian. Terms: src/filters/blur/blur-core.hpp.
+//
+// Weights exp(-k^2 / (2 sigma^2)) for |k| <= radius, sigma = radius / 3,
+// normalized. The pass draws a quad of region_size pixels at the target
+// origin. Reads are clamped to [0, region_size) so nothing outside the region
+// is ever sampled, even if the texture itself is larger.
+
+// Contract with blur-filter.cpp (inputs, techniques, coordinates). Raise it
+// together with the filter's expected value whenever the contract changes,
+// so a mismatched file is rejected instead of drawing wrongly.
+uniform int effect_version = 1;
+
+uniform float4x4 ViewProj;
+uniform texture2d image;
+
+uniform float2 region_size; // pixels
+uniform float2 direction;   // (1,0) horizontal or (0,1) vertical
+uniform int radius;         // kernel half-width = 3 sigma
+
+struct VertData {
+	float4 pos : POSITION;
+	float2 uv : TEXCOORD0;
+};
+
+VertData VSDefault(VertData v_in)
+{
+	VertData vert_out;
+	vert_out.pos = mul(float4(v_in.pos.xyz, 1.0), ViewProj);
+	vert_out.uv = v_in.uv;
+	return vert_out;
+}
+
+float4 PSGaussian(VertData v_in) : TARGET
+{
+	int2 p = int2(floor(v_in.uv * region_size));
+	int2 max_p = int2(region_size) - int2(1, 1);
+	int2 axis = int2(direction);
+	float sigma = float(radius) / 3.0;
+	float inv_two_sigma2 = 1.0 / (2.0 * sigma * sigma);
+
+	float4 sum = float4(0.0, 0.0, 0.0, 0.0);
+	float wsum = 0.0;
+	for (int k = -radius; k <= radius; ++k) {
+		float w = exp(-float(k * k) * inv_two_sigma2);
+		int2 q = clamp(p + axis * k, int2(0, 0), max_p);
+		sum += w * image.Load(int3(q, 0));
+		wsum += w;
+	}
+	return sum / wsum;
+}
+
+technique Draw
+{
+	pass
+	{
+		vertex_shader = VSDefault(v_in);
+		pixel_shader = PSGaussian(v_in);
+	}
+}

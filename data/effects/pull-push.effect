@@ -1,0 +1,165 @@
+// Pull-push fill (masking, stage 1). Algorithm and terms: src/filters/blur/blur-core.hpp.
+//
+// Works on the grid = rect grown by `depth`, clipped to the frame. Level 0 is
+// read straight from the frame: ring pixels (inside the grid, outside the
+// hidden area = all of the filter's rects) have weight 1, pixels in the hidden
+// area weight 0. Levels 1.. are halved copies.
+//
+//   PullColor / PullWeight: coarse = weighted mean of the 2x2 fine children,
+//                           weight = min(1, sum of child weights)
+//   Push: filled_fine = w * fine + (1 - w) * bilinear(filled_coarse)
+//
+// Every level is drawn into the top-left `*_size` pixels of a possibly larger
+// texture; all reads are explicit Loads clamped to those sizes.
+
+// Contract with blur-filter.cpp (inputs, techniques, coordinates). Raise it
+// together with the filter's expected value whenever the contract changes,
+// so a mismatched file is rejected instead of drawing wrongly.
+uniform int effect_version = 1;
+
+uniform float4x4 ViewProj;
+uniform texture2d image;       // full frame (level 0 source)
+uniform texture2d fine_color;  // pull result of the fine level (level >= 1)
+uniform texture2d fine_weight; // its weights in .r
+uniform texture2d coarse;      // filled coarse level (Push)
+
+uniform float2 frame_size;
+// The hidden area: the filter's rects, x0, y0, x1, y1 (frame pixels); the
+// first hidden_count are used. The size matches kMaxRects in blur-filter.cpp.
+uniform float4 hidden[8];
+uniform int hidden_count;
+uniform float4 grid;   // x0, y0, x1, y1 (frame pixels)
+uniform float2 fine_size;
+uniform float2 coarse_size;
+uniform int fine_is_frame; // 1 when the fine level is level 0
+
+struct VertData {
+	float4 pos : POSITION;
+	float2 uv : TEXCOORD0;
+};
+
+VertData VSDefault(VertData v_in)
+{
+	VertData vert_out;
+	vert_out.pos = mul(float4(v_in.pos.xyz, 1.0), ViewProj);
+	vert_out.uv = v_in.uv;
+	return vert_out;
+}
+
+bool in_hidden(int x, int y)
+{
+	for (int i = 0; i < 8; ++i) {
+		float4 r = hidden[i];
+		if (i < hidden_count && x >= int(r.x) && x < int(r.z) && y >= int(r.y) && y < int(r.w))
+			return true;
+	}
+	return false;
+}
+
+// Weight of fine-level pixel q (q inside fine_size): 1 on the ring, 0 in the
+// hidden area at level 0; the pulled weight above it.
+float fine_weight_at(int2 q)
+{
+	if (fine_is_frame != 0)
+		return in_hidden(int(grid.x) + q.x, int(grid.y) + q.y) ? 0.0 : 1.0;
+	return fine_weight.Load(int3(q, 0)).r;
+}
+
+// Color of fine-level pixel q; 0 where the weight is 0 at level 0 (the frame
+// is never read in the hidden area).
+float4 fine_color_at(int2 q)
+{
+	if (fine_is_frame != 0) {
+		int x = int(grid.x) + q.x;
+		int y = int(grid.y) + q.y;
+		return in_hidden(x, y) ? float4(0.0, 0.0, 0.0, 0.0) : image.Load(int3(x, y, 0));
+	}
+	return fine_color.Load(int3(q, 0));
+}
+
+// Sum of the weights of the (up to) 2x2 fine children of coarse pixel p.
+float child_weight_sum(int2 p)
+{
+	int2 fsize = int2(fine_size);
+	float wsum = 0.0;
+	for (int dy = 0; dy < 2; ++dy) {
+		for (int dx = 0; dx < 2; ++dx) {
+			int2 q = p * 2 + int2(dx, dy);
+			if (q.x < fsize.x && q.y < fsize.y)
+				wsum += fine_weight_at(q);
+		}
+	}
+	return wsum;
+}
+
+float4 PSPullColor(VertData v_in) : TARGET
+{
+	int2 p = int2(floor(v_in.uv * coarse_size));
+	int2 fsize = int2(fine_size);
+	float4 acc = float4(0.0, 0.0, 0.0, 0.0);
+	for (int dy = 0; dy < 2; ++dy) {
+		for (int dx = 0; dx < 2; ++dx) {
+			int2 q = p * 2 + int2(dx, dy);
+			if (q.x < fsize.x && q.y < fsize.y)
+				acc += fine_weight_at(q) * fine_color_at(q);
+		}
+	}
+	float wsum = child_weight_sum(p);
+	return wsum > 0.0 ? acc / wsum : float4(0.0, 0.0, 0.0, 0.0);
+}
+
+float4 PSPullWeight(VertData v_in) : TARGET
+{
+	int2 p = int2(floor(v_in.uv * coarse_size));
+	return float4(min(1.0, child_weight_sum(p)), 0.0, 0.0, 1.0);
+}
+float4 coarse_at(int x, int y)
+{
+	int2 max_c = int2(coarse_size) - int2(1, 1);
+	return coarse.Load(int3(clamp(int2(x, y), int2(0, 0), max_c), 0));
+}
+
+float4 PSPush(VertData v_in) : TARGET
+{
+	int2 p = int2(floor(v_in.uv * fine_size));
+	float4 c = fine_color_at(p);
+	float w = fine_weight_at(p);
+	if (w >= 1.0)
+		return c;
+
+	// Bilinear sample of the filled coarse level at this fine pixel's center.
+	float2 cpos = (float2(p) + float2(0.5, 0.5)) / 2.0 - float2(0.5, 0.5);
+	int2 c0 = int2(floor(cpos));
+	float2 t = cpos - float2(c0);
+	float4 top = coarse_at(c0.x, c0.y) * (1.0 - t.x) + coarse_at(c0.x + 1, c0.y) * t.x;
+	float4 bottom = coarse_at(c0.x, c0.y + 1) * (1.0 - t.x) + coarse_at(c0.x + 1, c0.y + 1) * t.x;
+	float4 up = top * (1.0 - t.y) + bottom * t.y;
+	return w * c + (1.0 - w) * up;
+}
+
+technique PullColor
+{
+	pass
+	{
+		vertex_shader = VSDefault(v_in);
+		pixel_shader = PSPullColor(v_in);
+	}
+}
+
+technique PullWeight
+{
+	pass
+	{
+		vertex_shader = VSDefault(v_in);
+		pixel_shader = PSPullWeight(v_in);
+	}
+}
+
+technique Push
+{
+	pass
+	{
+		vertex_shader = VSDefault(v_in);
+		pixel_shader = PSPush(v_in);
+	}
+}

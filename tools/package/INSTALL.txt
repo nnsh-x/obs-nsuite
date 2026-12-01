@@ -1,0 +1,120 @@
+obs-nsuite - plugins for OBS Studio
+https://github.com/nnshx/obs-nsuite
+
+(한국어 안내는 아래에 있습니다.)
+
+REQUIREMENTS
+  - Windows 10 / 11 (64-bit)
+  - OBS Studio 33 or later (31 and 32: see "INSTALL - OBS 31 or 32")
+
+  To check your OBS version: Help > About in OBS.
+  Portable OBS: the OBS folder contains portable_mode.txt. Portable OBS of
+  any version does not read C:\ProgramData, so it uses a folder inside the
+  OBS folder (see each INSTALL section).
+
+INSTALL - OBS 33 or later
+  1. Close OBS.
+  2. Extract this zip into
+       C:\ProgramData\obs-studio\plugins\
+     (create the folder if it does not exist). You should end up with
+       C:\ProgramData\obs-studio\plugins\obs-nsuite\obs-nsuite.dll
+       C:\ProgramData\obs-studio\plugins\obs-nsuite\data\
+     Portable OBS: extract into <OBS folder>\plugins\ instead.
+  3. Start OBS. The filters appear in the filter list of a source.
+
+INSTALL - OBS 31 or 32
+  These versions look for the DLL in a bin\64bit folder.
+  1. Close OBS.
+  2. Extract this zip into
+       C:\ProgramData\obs-studio\plugins\
+     (create the folder if it does not exist).
+  3. In C:\ProgramData\obs-studio\plugins\obs-nsuite\, create the folder
+     bin\64bit\ and move obs-nsuite.dll into it. You should end up with
+       C:\ProgramData\obs-studio\plugins\obs-nsuite\bin\64bit\obs-nsuite.dll
+       C:\ProgramData\obs-studio\plugins\obs-nsuite\data\
+  4. Start OBS.
+  Portable OBS 31 or 32: copy the files into the OBS folder instead:
+       obs-nsuite.dll     -> <OBS folder>\obs-plugins\64bit\
+       data\ (contents)   -> <OBS folder>\data\obs-plugins\obs-nsuite\
+  After updating OBS to 33 or later, uninstall and follow
+  "INSTALL - OBS 33 or later".
+
+UPDATE
+  Close OBS, uninstall the old version (below), and install the new one.
+  If you updated OBS from 31 or 32 to 33 or later, delete these too (if
+  present):
+    <OBS folder>\obs-plugins\64bit\obs-nsuite.dll
+    <OBS folder>\data\obs-plugins\obs-nsuite\
+
+UNINSTALL
+  Close OBS and delete the obs-nsuite folder you installed
+  (C:\ProgramData\obs-studio\plugins\obs-nsuite\ or
+  <OBS folder>\plugins\obs-nsuite\). For portable OBS 31 or 32, delete
+  the two items listed under UPDATE.
+
+USAGE
+  See the documentation on the GitHub page above.
+
+LICENSE
+  GPL-2.0-or-later. See LICENSE in this folder.
+  The source code is distributed on the GitHub page above.
+
+------------------------------------------------------------------------
+
+obs-nsuite - OBS Studio용 플러그인 모음
+https://github.com/nnshx/obs-nsuite
+
+요구 사항
+  - Windows 10 / 11 (64비트)
+  - OBS Studio 33 이상 (31, 32는 "설치 - OBS 31, 32" 참고)
+
+  OBS 버전 확인: OBS의 도움말 > 정보.
+  포터블 OBS: OBS 폴더에 portable_mode.txt 파일이 있습니다. 포터블 OBS는
+  버전과 관계없이 C:\ProgramData를 읽지 않으므로, OBS 폴더 안의 폴더를
+  씁니다(각 설치 절 참고).
+
+설치 - OBS 33 이상
+  1. OBS를 닫습니다.
+  2. 이 압축 파일을 아래 폴더에 해제합니다(폴더가 없으면 만듭니다).
+       C:\ProgramData\obs-studio\plugins\
+     다음이 생기면 맞게 설치된 것입니다.
+       C:\ProgramData\obs-studio\plugins\obs-nsuite\obs-nsuite.dll
+       C:\ProgramData\obs-studio\plugins\obs-nsuite\data\
+     포터블 OBS: 위 경로 대신 <OBS 폴더>\plugins\ 에 해제합니다.
+  3. OBS를 켭니다. 소스의 필터 목록에 필터가 나타납니다.
+
+설치 - OBS 31, 32
+  이 버전들은 DLL을 bin\64bit 폴더에서 찾습니다.
+  1. OBS를 닫습니다.
+  2. 이 압축 파일을 아래 폴더에 해제합니다(폴더가 없으면 만듭니다).
+       C:\ProgramData\obs-studio\plugins\
+  3. C:\ProgramData\obs-studio\plugins\obs-nsuite\ 안에 bin\64bit\ 폴더를
+     만들고 obs-nsuite.dll을 그 안으로 옮깁니다.
+     최종적으로 다음과 같은 구조가 되어야 합니다.
+       C:\ProgramData\obs-studio\plugins\obs-nsuite\bin\64bit\obs-nsuite.dll
+       C:\ProgramData\obs-studio\plugins\obs-nsuite\data\
+  4. OBS를 켭니다.
+  포터블 OBS 31, 32: 위 경로 대신 OBS 폴더 안으로 복사합니다.
+       obs-nsuite.dll   -> <OBS 폴더>\obs-plugins\64bit\
+       data\ 안의 내용   -> <OBS 폴더>\data\obs-plugins\obs-nsuite\
+  OBS를 33 이상으로 업데이트한 뒤에는 제거하고 "설치 - OBS 33 이상"대로
+  다시 설치합니다.
+
+업데이트
+  OBS를 닫고, 예전 버전을 제거한 뒤(아래) 새 버전을 설치합니다.
+  OBS 버전을 31 또는 32에서 33 이상으로 올렸다면 아래도 지웁니다(있으면).
+    <OBS 폴더>\obs-plugins\64bit\obs-nsuite.dll
+    <OBS 폴더>\data\obs-plugins\obs-nsuite\
+
+제거
+  OBS를 닫고 설치한 obs-nsuite 폴더를 지웁니다
+  (C:\ProgramData\obs-studio\plugins\obs-nsuite\ 또는
+  <OBS 폴더>\plugins\obs-nsuite\). 포터블 OBS 31, 32는 "업데이트"에
+  적힌 두 항목을 지웁니다.
+
+사용법
+  위 GitHub 페이지의 문서를 참고하세요.
+
+라이선스
+  GPL-2.0-or-later. 이 폴더의 LICENSE 파일을 참고하세요.
+  소스 코드는 상단 GitHub 페이지에서 배포합니다.

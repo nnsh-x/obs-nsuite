@@ -1,0 +1,5 @@
+# cmd.exe mis-parses labels and goto in LF-only batch files.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+# Shipped in the release zip and opened in Notepad.
+tools/package/*.txt text eol=crlf
