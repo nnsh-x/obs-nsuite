@@ -20,6 +20,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include <plugin-support.h>
 
 #include "filters/blur/blur-filter.hpp"
+#include "inputs/spout/spout-capture.hpp"
 
 OBS_DECLARE_MODULE()
 OBS_MODULE_USE_DEFAULT_LOCALE(PLUGIN_NAME, "en-US")
@@ -33,6 +34,9 @@ bool obs_module_load(void)
 {
 	// Filters (libobs only, no Qt).
 	nsuite::blur::register_filters();
+
+	// Input sources (libobs only, no Qt).
+	nsuite::spout::register_source();
 
 	// UI (Qt / obs-frontend-api) goes under src/ui behind ENABLE_QT.
 

@@ -20,7 +20,8 @@ INSTALL - OBS 33 or later
        C:\ProgramData\obs-studio\plugins\obs-nsuite\obs-nsuite.dll
        C:\ProgramData\obs-studio\plugins\obs-nsuite\data\
      Portable OBS: extract into <OBS folder>\plugins\ instead.
-  3. Start OBS. The filters appear in the filter list of a source.
+  3. Start OBS. The filters appear in the filter list of a source, and
+     Spout Capture in the list of sources you can add.
 
 INSTALL - OBS 31 or 32
   These versions look for the DLL in a bin\64bit folder.
@@ -81,7 +82,8 @@ https://github.com/nnshx/obs-nsuite
        C:\ProgramData\obs-studio\plugins\obs-nsuite\obs-nsuite.dll
        C:\ProgramData\obs-studio\plugins\obs-nsuite\data\
      포터블 OBS: 위 경로 대신 <OBS 폴더>\plugins\ 에 해제합니다.
-  3. OBS를 켭니다. 소스의 필터 목록에 필터가 나타납니다.
+  3. OBS를 켭니다. 소스의 필터 목록에 필터가, 추가할 수 있는 소스 목록에
+     Spout 캡처가 나타납니다.
 
 설치 - OBS 31, 32
   이 버전들은 DLL을 bin\64bit 폴더에서 찾습니다.

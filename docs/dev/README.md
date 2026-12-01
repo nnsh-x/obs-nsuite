@@ -4,6 +4,7 @@ obs-nsuite를 빌드하고 고치거나 기능을 추가할 때 필요한 내용
 
 기능별 개발 문서:
 - [blur.md](blur.md): 검열 블러 / 블러
+- [spout.md](spout.md): Spout 캡처
 
 ## 변경할 때 지킬 것
 
@@ -13,7 +14,7 @@ obs-nsuite를 빌드하고 고치거나 기능을 추가할 때 필요한 내용
   - 개발 내용은 `docs/dev/`(공통은 이 파일, 기능별은 기능 이름 파일)에 한국어로 쓴다.
   - 알고리즘과 구현 설명은 소스 주석에 쓴다. 주석에 정의된 용어는 코드, 주석, 문서에서 그대로 쓴다.
 - **효과 파일의 계약을 바꾸면 버전을 올린다.** `data/effects/*.effect`의 입력, technique, 좌표의 의미를 바꾸면 그 파일의 `effect_version`과 그 파일을 쓰는 코드의 기대값을 같은 변경 안에서 함께 올린다. 버전이 맞지 않는 파일은 로드할 때 거부된다.
-- **테스트를 돌린다.** 필터, 셰이더, 필터의 핵심 구현(예: `blur-core`)을 바꾸면 빌드한 뒤 CPU 테스트와 GPU 테스트를 모두 돌린다([테스트](#테스트)). 보안 테스트와 대조군 테스트는 반드시 통과해야 한다. 성능 수치는 `tests\run-bench.bat`로 잰 값만 쓴다.
+- **테스트를 돌린다.** 필터, 셰이더, 필터의 핵심 구현(예: `blur-core`), 입력 소스(예: Spout 캡처)를 바꾸면 빌드한 뒤 CPU 테스트와 GPU 테스트를 모두 돌린다([테스트](#테스트)). 보안 테스트와 대조군 테스트는 반드시 통과해야 한다. 성능 수치는 `tests\run-bench.bat`로 잰 값만 쓴다.
 - 그 밖의 규칙은 각 절에 있다: [모듈 구조](#모듈-구조)(필터 코드의 의존성, DLL 이름), [필터 ID](#필터-id를-없애거나-바꿀-때), [설정 키 호환](#설정-키-호환), [사용자 문자열](#사용자-문자열), [스크립트](#스크립트), [Git 작업 방식](#git-작업-방식).
 
 ## 빌드 (Windows)
@@ -28,6 +29,7 @@ cmake --build build_x64 --config RelWithDebInfo
 - [obs-plugintemplate](https://github.com/obsproject/obs-plugintemplate)을 바탕으로 한다. `CMakePresets.json`의 생성기는 템플릿과 OBS 본체처럼 `Visual Studio 17 2022`로 둔다.
 - Windows SDK 10.0.20348 이상이 필요하다(`cmake/windows/compilerconfig.cmake`에서 확인). VS의 C++ 워크로드에 들어 있다.
 - git은 빌드에 쓰지 않는다. 의존성은 CMake가 내려받는다. 빌드 기준 버전은 `buildspec.json`에 고정돼 있다(현재 OBS 31.1.1, obs-deps 2025-07-11, Qt 6.8.3).
+- 그 밖의 서드파티 소스는 `CMakeLists.txt`의 `FetchContent`로 버전과 SHA256을 고정해 받는다(현재 Spout2 SDK 2.007.018, [spout.md](spout.md#sdk-의존성)). 배포 파일에 라이선스 고지가 필요하면 `tools/package/THIRD-PARTY-NOTICES.txt`에 넣는다.
 - 낮은 버전으로 빌드한 플러그인은 더 새 OBS에서 로드되지만, 반대는 안 된다(OBS는 자기보다 새 libobs로 빌드된 플러그인을 거부한다). 그래서 기준을 낮게 두면 OBS 31 이상 어디서나 돌아간다(폴더 구조는 아래 "플러그인 위치" 참고). 새 API가 필요해지기 전까지는 올리지 않는다.
 
 ### Visual Studio 2026으로 빌드
@@ -90,7 +92,7 @@ tools\package.bat                               # build_x64\package\obs-nsuite-<
 ```
 
 - 버전은 `buildspec.json`의 `version`에서 읽는다(`tools/package/print-version.cmake`).
-- ZIP 안은 `obs-nsuite\` 폴더 하나다: `obs-nsuite.dll`, `data\`, `INSTALL.txt`, `LICENSE`. 사용자가 `C:\ProgramData\obs-studio\plugins\`에 그대로 해제하면 새 구조가 된다.
+- ZIP 안은 `obs-nsuite\` 폴더 하나다: `obs-nsuite.dll`, `data\`, `INSTALL.txt`, `LICENSE`, `THIRD-PARTY-NOTICES.txt`. 사용자가 `C:\ProgramData\obs-studio\plugins\`에 그대로 해제하면 새 구조가 된다.
 - 설치 안내는 `tools/package/INSTALL.txt`(영어 + 한국어, CRLF)다. 설치 방법이 바뀌면 이 파일과 README(영어, 한국어)를 함께 고친다.
 - 디버그 심볼(`.pdb`)은 별도 ZIP으로 만들어 릴리스에 함께 올린다. 사용자에게는 필요 없지만, 크래시 보고서의 `obs-nsuite.dll+0x...` 주소를 함수와 소스 줄로 바꾸려면 그 릴리스를 만든 바로 그 빌드의 PDB가 있어야 한다. 다시 빌드한 PDB는 맞지 않으므로, 따로 보관하지 않고 릴리스에 둔다.
 - ZIP은 Windows 기본 `tar`(bsdtar)로 만든다.
@@ -102,12 +104,14 @@ src/plugin-main.cpp          모듈 진입점. 기능 등록만 한다
 src/filters/                 필터. libobs만 쓴다 (Qt, obs-frontend-api 금지)
   common/                    여러 필터가 공유하는 렌더링 헬퍼, 작업 버퍼 배정
   blur/                      검열 블러 + 블러
+src/inputs/                  입력 소스. 필터와 같은 규칙(libobs만)
+  spout/                     Spout 캡처, Spout2 SDK 래퍼
 src/ui/                      (예정) 독, 창 등 Qt UI
 data/effects/                셰이더
 data/locale/                 en-US, ko-KR
 tests/                       CPU 테스트, GPU 테스트(헤드리스 OBS), 벤치마크
 tools/                       설치·배포 스크립트, 개발용 도구
-  package/                   배포 ZIP에 넣는 INSTALL.txt, 버전 읽기
+  package/                   배포 ZIP에 넣는 INSTALL.txt, THIRD-PARTY-NOTICES.txt, 버전 읽기
 docs/                        사용법 (기능별, 영어 + .ko.md 번역)
 docs/dev/                    개발 문서 (공통 + 기능별)
 ```
@@ -115,18 +119,18 @@ docs/dev/                    개발 문서 (공통 + 기능별)
 ## 모듈 구조
 
 - 지금은 모든 기능을 DLL 하나(`obs-nsuite.dll`)가 `obs_module_load()`에서 등록한다. 아직 UI 코드는 없다.
-- **필터는 계속 `obs-nsuite.dll`에 둔다. 이 이름은 바꾸지 않는다.** UI(독, 편집 창, 메뉴)를 만들면 별도 모듈 `obs-nsuite-ui.dll`(가칭)로 추가한다.
+- **필터와 입력 소스는 계속 `obs-nsuite.dll`에 둔다. 이 이름은 바꾸지 않는다.** UI(독, 편집 창, 메뉴)를 만들면 별도 모듈 `obs-nsuite-ui.dll`(가칭)로 추가한다.
   - 이유: 필터를 다른 이름의 DLL로 옮기면, 새 DLL을 빠뜨리고 설치했을 때 장면의 검열 블러가 "알 수 없는 필터"로 남아 아무것도 가리지 않는다. UI를 별도 모듈로 더하는 방식이면 UI 추가가 파일 하나를 더하는 일일 뿐이라 이런 사고가 없다. (`obs-nsuite-core` = 필터, `obs-nsuite` = UI로 나누는 안도 검토했으나 이 이유로 택하지 않았다.)
   - 두 모듈은 서로 링크하지 않는다. UI는 libobs API로 필터 설정을 읽고 쓴다. `obs-nsuite.dll`만 설치해도 필터는 완전히 동작해야 한다. UI 모듈은 필터가 등록돼 있지 않으면 로그에 남기고 사용자에게 알린다.
   - Qt와 obs-frontend-api는 OBS가 동봉한 것을 쓴다(따로 배포하지 않는다). `.deps`의 Qt(6.8.x)로 빌드하면 더 새 Qt를 쓰는 OBS(예: 33.x의 6.11)에서도 동작한다. OBS가 동봉하지 않는 Qt 모듈은 쓰지 않는다.
 - 그 전까지 경계를 지킨다.
-  - `src/filters/`는 libobs만 쓴다. Qt와 obs-frontend-api 헤더를 포함하지 않는다.
+  - `src/filters/`와 `src/inputs/`는 libobs(와 서드파티 라이브러리)만 쓴다. Qt와 obs-frontend-api 헤더를 포함하지 않는다.
   - UI는 `src/ui/`에 두고 CMake 옵션 `ENABLE_QT` / `ENABLE_FRONTEND_API` 뒤에 둔다.
-  - CMake 소스 목록을 `NSUITE_FILTER_SOURCES`와 `NSUITE_UI_SOURCES`로 나눠 둔다. UI 모듈은 `NSUITE_UI_SOURCES`를 새 타깃으로 옮기는 일이 된다.
+  - CMake 소스 목록을 `NSUITE_FILTER_SOURCES`, `NSUITE_INPUT_SOURCES`, `NSUITE_UI_SOURCES`로 나눠 둔다. UI 모듈은 `NSUITE_UI_SOURCES`를 새 타깃으로 옮기는 일이 된다.
 
 ## 필터 ID를 없애거나 바꿀 때
 
-OBS는 저장된 장면에서 등록되지 않은 ID의 필터를 "알 수 없는 필터"로 남겨 두고 아무것도 그리지 않는다. 검열용 필터라면 가리던 내용이 **경고 없이 노출된다.** 그래서 ID를 바꾸면 예전 ID를 `OBS_SOURCE_DEPRECATED`(필터 추가 메뉴에서 숨김)로 계속 등록해 같은 동작을 유지하고, 사용자가 기존 필터를 새 필터로 옮긴 뒤에 지운다.
+OBS는 저장된 장면에서 등록되지 않은 ID의 필터를 "알 수 없는 필터"로 남겨 두고 아무것도 그리지 않는다. 검열용 필터라면 가리던 내용이 **경고 없이 노출된다.** 그래서 ID를 바꾸면 예전 ID를 `OBS_SOURCE_DEPRECATED`(필터 추가 메뉴에서 숨김)로 계속 등록해 같은 동작을 유지하고, 사용자가 기존 필터를 새 필터로 옮긴 뒤에 지운다. 입력 소스 ID(`nsuite_spout_capture`)도 같은 방식으로 바꾼다. 등록되지 않은 ID의 소스는 장면에 남지만 아무것도 보여 주지 않는다.
 
 현재 남아 있는 예전 ID는 없다.
 

@@ -10,6 +10,7 @@ A collection of plugins for OBS Studio.
 | ----------- | ----------------------------------------------------------------- | -------------------- |
 | Redact Blur | Hides information that must stay unreadable, such as UIDs and names. | [Usage](docs/blur.md) |
 | Blur        | Blurs a region of the screen.                                     | [Usage](docs/blur.md) |
+| Spout Capture | Shows video that another app (TouchDesigner, Resolume, …) sends over Spout. | [Usage](docs/spout.md) |
 
 ## Requirements
 
@@ -21,7 +22,7 @@ A collection of plugins for OBS Studio.
 1. Download `obs-nsuite-<version>-windows-x64.zip` from [Releases](https://github.com/nnshx/obs-nsuite/releases) and close OBS.
 2. Extract the zip into `C:\ProgramData\obs-studio\plugins\` (create the folder if it does not exist). You should end up with `C:\ProgramData\obs-studio\plugins\obs-nsuite\obs-nsuite.dll`.
    - Portable OBS (the OBS folder contains `portable_mode.txt`) does not read `C:\ProgramData`; extract into `<OBS folder>\plugins\` instead.
-3. Start OBS. The filters appear in the filter list of a source.
+3. Start OBS. The filters appear in the filter list of a source, and Spout Capture in the list of sources you can add.
 
 To update, delete the `obs-nsuite` folder and extract the new zip. To uninstall, delete the folder. `INSTALL.txt` in the zip has the details, including OBS 31 and 32.
 

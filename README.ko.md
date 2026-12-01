@@ -10,6 +10,7 @@ OBS Studio용 플러그인 모음입니다.
 | ----- | ---------------------------------------- | ---------------------- |
 | 검열 블러 | UID, 이름처럼 알아볼 수 없어야 하는 정보를 가립니다. | [사용법](docs/blur.ko.md) |
 | 블러    | 화면의 영역을 흐림처리 하여 보여줍니다.             | [사용법](docs/blur.ko.md) |
+| Spout 캡처 | 다른 앱(TouchDesigner, Resolume 등)이 Spout로 보내는 영상을 보여 줍니다. | [사용법](docs/spout.ko.md) |
 
 ## 요구 사항
 
@@ -21,7 +22,7 @@ OBS Studio용 플러그인 모음입니다.
 1. [Releases](https://github.com/nnshx/obs-nsuite/releases)에서 `obs-nsuite-<버전>-windows-x64.zip`을 받고 OBS를 닫습니다.
 2. 압축 파일을 `C:\ProgramData\obs-studio\plugins\`에 해제합니다(폴더가 없으면 만듭니다). `C:\ProgramData\obs-studio\plugins\obs-nsuite\obs-nsuite.dll`이 생기면 맞게 설치된 것입니다.
    - 포터블 OBS(OBS 폴더에 `portable_mode.txt`가 있는 경우)는 `C:\ProgramData`를 읽지 않습니다. 대신 `<OBS 폴더>\plugins\`에 해제합니다.
-3. OBS를 켭니다. 소스의 필터 목록에 필터가 나타납니다.
+3. OBS를 켭니다. 소스의 필터 목록에 필터가, 추가할 수 있는 소스 목록에 Spout 캡처가 나타납니다.
 
 업데이트는 `obs-nsuite` 폴더를 지우고 새 압축 파일을 해제하면 됩니다. 제거는 그 폴더를 지우면 됩니다. OBS 31, 32를 포함한 자세한 내용은 압축 파일의 `INSTALL.txt`에 있습니다.
 

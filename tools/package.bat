@@ -4,6 +4,7 @@ rem   obs-nsuite\obs-nsuite.dll
 rem   obs-nsuite\data\...
 rem   obs-nsuite\INSTALL.txt   (tools\package\INSTALL.txt)
 rem   obs-nsuite\LICENSE
+rem   obs-nsuite\THIRD-PARTY-NOTICES.txt   (tools\package\THIRD-PARTY-NOTICES.txt)
 rem and the debug symbols into a separate zip, uploaded with the release.
 rem Output: build_x64\package\obs-nsuite-<version>-windows-x64.zip
 rem (and ...-pdb.zip); <version> comes from buildspec.json.
@@ -62,6 +63,7 @@ copy /y "%BUILD%\%NAME%.dll" "%STAGE%\%NAME%\" >nul || goto failed
 xcopy "%ROOT%\data" "%STAGE%\%NAME%\data\" /e /i /q /y >nul || goto failed
 copy /y "%HERE%package\INSTALL.txt" "%STAGE%\%NAME%\" >nul || goto failed
 copy /y "%ROOT%\LICENSE" "%STAGE%\%NAME%\" >nul || goto failed
+copy /y "%HERE%package\THIRD-PARTY-NOTICES.txt" "%STAGE%\%NAME%\" >nul || goto failed
 
 rem Windows tar (bsdtar) writes a zip when the name ends in .zip (-a).
 tar -a -c -f "%ZIP%" -C "%STAGE%" "%NAME%" || goto failed
