@@ -92,7 +92,7 @@ tools\package.bat                               # build_x64\package\obs-nsuite-<
 - 버전은 `buildspec.json`의 `version`에서 읽는다(`tools/package/print-version.cmake`).
 - ZIP 안은 `obs-nsuite\` 폴더 하나다: `obs-nsuite.dll`, `data\`, `INSTALL.txt`, `LICENSE`. 사용자가 `C:\ProgramData\obs-studio\plugins\`에 그대로 해제하면 새 구조가 된다.
 - 설치 안내는 `tools/package/INSTALL.txt`(영어 + 한국어, CRLF)다. 설치 방법이 바뀌면 이 파일과 README(영어, 한국어)를 함께 고친다.
-- 디버그 심볼(`.pdb`)은 별도 ZIP으로 만든다. 필요하면 릴리스에 따로 첨부한다.
+- 디버그 심볼(`.pdb`)은 별도 ZIP으로 만들어 릴리스에 함께 올린다. 사용자에게는 필요 없지만, 크래시 보고서의 `obs-nsuite.dll+0x...` 주소를 함수와 소스 줄로 바꾸려면 그 릴리스를 만든 바로 그 빌드의 PDB가 있어야 한다. 다시 빌드한 PDB는 맞지 않으므로, 따로 보관하지 않고 릴리스에 둔다.
 - ZIP은 Windows 기본 `tar`(bsdtar)로 만든다.
 
 ## 소스 구조

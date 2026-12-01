@@ -4,8 +4,8 @@ rem   obs-nsuite\obs-nsuite.dll
 rem   obs-nsuite\data\...
 rem   obs-nsuite\INSTALL.txt   (tools\package\INSTALL.txt)
 rem   obs-nsuite\LICENSE
-rem and the debug symbols into a separate zip, to attach to the release if
-rem wanted. Output: build_x64\package\obs-nsuite-<version>-windows-x64.zip
+rem and the debug symbols into a separate zip, uploaded with the release.
+rem Output: build_x64\package\obs-nsuite-<version>-windows-x64.zip
 rem (and ...-pdb.zip); <version> comes from buildspec.json.
 rem
 rem Usage: package.bat [--config CONFIG]   (default RelWithDebInfo)
