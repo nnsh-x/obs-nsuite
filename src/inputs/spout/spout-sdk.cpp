@@ -64,19 +64,6 @@ std::vector<std::string> sender_names()
 	return {names.begin(), names.end()};
 }
 
-Lookup active_sender(std::string &name)
-{
-	char buf[SpoutMaxSenderNameLen] = {};
-	const Lookup r = read_map("ActiveSenderName", buf, sizeof(buf));
-	if (r != Lookup::Found)
-		return r;
-	buf[sizeof(buf) - 1] = 0;
-	if (!buf[0])
-		return Lookup::Missing;
-	name = buf;
-	return Lookup::Found;
-}
-
 Lookup sender_handle(const std::string &name, uint32_t &handle)
 {
 	if (name.empty())

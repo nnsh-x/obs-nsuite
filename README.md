@@ -10,7 +10,7 @@ A collection of plugins for OBS Studio.
 | ----------- | ----------------------------------------------------------------- | -------------------- |
 | Redact Blur | Hides information that must stay unreadable, such as UIDs and names. | [Usage](docs/blur.md) |
 | Blur        | Blurs a region of the screen.                                     | [Usage](docs/blur.md) |
-| Spout Capture | Shows video that another app (TouchDesigner, Resolume, …) sends over Spout. | [Usage](docs/spout.md) |
+| Spout Capture | Shows video that another app sends over Spout. | [Usage](docs/spout.md) |
 
 ## Requirements
 

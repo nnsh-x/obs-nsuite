@@ -10,8 +10,9 @@
 // in another process (spout-test-sender.cpp, own D3D11 device) instead.
 //
 // Side effect: the test registers senders named "nsuite-test-<pid>-..." in
-// the session's Spout sender list and changes the active sender while it
-// runs; it restores the previous active sender at the end.
+// the session's Spout sender list. Registering makes each of them Spout's
+// active sender (the SDK does that for every new sender), so the previous
+// active sender is restored at the end.
 //
 // Run via tests/run-gpu-test.bat.
 // Usage: spout-gpu-test <plugin.dll> <plugin data dir> <spout-test-sender.exe>
@@ -220,7 +221,6 @@ public:
 	}
 
 	const std::string &name() const { return name_; }
-	void make_active() { names_.SetActiveSender(name_.c_str()); }
 
 	// Takes the texture access lock and keeps it until release_texture_lock(),
 	// as a sender that is slow to finish a frame would. On this thread, so
@@ -455,34 +455,35 @@ void test_sender_starts_later()
 	release_source(src);
 }
 
-// With no sender name, the source follows the active sender and sticks to it
-// until it stops.
-void test_active_sender()
+// With no sender chosen the source receives nothing, even with senders
+// running; choosing one connects, clearing the choice disconnects.
+void test_no_sender_chosen()
 {
-	const std::vector<uint8_t> a = random_rgba(20, 10, 51), b = random_rgba(12, 22, 52);
-	TestSender sa(sender_name("active-a")), sb(sender_name("active-b"));
-	if (!sa.publish(20, 10, GS_RGBA_UNORM, a.data()) || !sb.publish(12, 22, GS_RGBA_UNORM, b.data()))
+	const std::vector<uint8_t> a = random_rgba(20, 10, 51);
+	TestSender sa(sender_name("unchosen"));
+	if (!sa.publish(20, 10, GS_RGBA_UNORM, a.data()))
 		return;
-	sb.make_active();
 	obs_source_t *src = make_source("");
-	expect_image("active: follows the active sender", capture(src), 12, 22, b, 0);
-	sa.make_active();
-	expect_image("active: sticks while its sender runs", capture(src), 12, 22, b, 0);
-	sb.stop();
-	expect_image("active: moves on when its sender stops", capture(src), 20, 10, a, 0);
+	expect_empty("no sender chosen", src);
+	set_sender(src, sa.name());
+	expect_image("sender chosen", capture(src), 20, 10, a, 0);
+	set_sender(src, "");
+	expect_empty("choice cleared", src);
 	release_source(src);
 }
 
-// A named source ignores the active sender.
-void test_named_ignores_active()
+// A sender started later (which Spout makes its active sender) does not take
+// over a source that shows another one.
+void test_new_sender_does_not_take_over()
 {
 	const std::vector<uint8_t> a = random_rgba(20, 10, 61), b = random_rgba(12, 22, 62);
 	TestSender sa(sender_name("named-a")), sb(sender_name("named-b"));
-	if (!sa.publish(20, 10, GS_RGBA_UNORM, a.data()) || !sb.publish(12, 22, GS_RGBA_UNORM, b.data()))
+	if (!sa.publish(20, 10, GS_RGBA_UNORM, a.data()))
 		return;
-	sb.make_active();
 	obs_source_t *src = make_source(sa.name());
-	expect_image("named: shows its sender, not the active one", capture(src), 20, 10, a, 0);
+	expect_image("named: before another sender starts", capture(src), 20, 10, a, 0);
+	if (sb.publish(12, 22, GS_RGBA_UNORM, b.data()))
+		expect_image("named: after another sender starts", capture(src), 20, 10, a, 0);
 	release_source(src);
 }
 
@@ -823,43 +824,6 @@ void test_retry_pacing()
 	release_source(src);
 }
 
-// Switching the setting between a name and "active" while the same sender
-// stays connected switches the mode of that connection.
-void test_mode_switches()
-{
-	const std::vector<uint8_t> a = random_rgba(20, 10, 101), b = random_rgba(12, 22, 102);
-	{
-		TestSender sa(sender_name("mode1-a")), sb(sender_name("mode1-b"));
-		if (!sa.publish(20, 10, GS_RGBA_UNORM, a.data()) || !sb.publish(12, 22, GS_RGBA_UNORM, b.data()))
-			return;
-		sa.make_active();
-		obs_source_t *src = make_source(sa.name());
-		expect_image("named A -> active: named", capture(src), 20, 10, a, 0);
-		set_sender(src, "");
-		expect_image("named A -> active: active (A)", capture(src), 20, 10, a, 0);
-		sb.make_active();
-		expect_image("named A -> active: stays on A while it runs", capture(src), 20, 10, a, 0);
-		sa.stop();
-		expect_image("named A -> active: B after A stops", capture(src), 12, 22, b, 0);
-		release_source(src);
-	}
-	{
-		TestSender sa(sender_name("mode2-a")), sb(sender_name("mode2-b"));
-		if (!sa.publish(20, 10, GS_RGBA_UNORM, a.data()) || !sb.publish(12, 22, GS_RGBA_UNORM, b.data()))
-			return;
-		sa.make_active();
-		obs_source_t *src = make_source("");
-		expect_image("active A -> named A: active", capture(src), 20, 10, a, 0);
-		set_sender(src, sa.name());
-		expect_image("active A -> named A: named", capture(src), 20, 10, a, 0);
-		sb.make_active();
-		expect_image("active A -> named A: named ignores B", capture(src), 20, 10, a, 0);
-		set_sender(src, "");
-		expect_image("active A -> named A -> active: takes B", capture(src), 12, 22, b, 0);
-		release_source(src);
-	}
-}
-
 } // namespace
 
 int main(int argc, char **argv)
@@ -892,8 +856,8 @@ int main(int argc, char **argv)
 	test_new_frames();
 	test_resize_and_stop();
 	test_sender_starts_later();
-	test_active_sender();
-	test_named_ignores_active();
+	test_no_sender_chosen();
+	test_new_sender_does_not_take_over();
 	test_unusable_handles();
 	test_alpha();
 	test_other_process(argv[3]);
@@ -904,7 +868,6 @@ int main(int argc, char **argv)
 	test_info_lock_held();
 	test_access_lock_unavailable();
 	test_retry_pacing();
-	test_mode_switches();
 
 	if (had_active)
 		names.SetActiveSender(previous_active);

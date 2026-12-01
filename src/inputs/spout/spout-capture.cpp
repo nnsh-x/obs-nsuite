@@ -8,16 +8,11 @@
 // from the texture while holding the sender's access lock.
 //
 // Terms:
-//   target sender   The sender this source wants: the one named in the
-//                   settings, or, with no name set, Spout's active sender.
-//                   Following the active sender sticks to the sender found
-//                   until it stops (as the SDK's receivers do), so a newly
-//                   started sender does not take over the source. The mode
-//                   belongs to the connection: switching the setting between
-//                   a name and "active" while the same sender stays connected
-//                   switches the mode of that connection (named A -> active
-//                   while A is active: stays on A until A stops; active A ->
-//                   named A -> active: takes the active sender at that time).
+//   target sender   The sender named in the settings. No name: no sender, the
+//                   source shows nothing. There is deliberately no mode that
+//                   follows Spout's "active sender": Spout makes every newly
+//                   started sender the active one, so such a mode could switch
+//                   the broadcast to another app's video.
 //   connection      The target sender's texture opened from its share handle
 //                   (`shared`), our copy of it (`copy`), and its sync objects.
 //                   It belongs to one (name, share handle): a sender that
@@ -57,7 +52,9 @@
 // waiting locks, and a failed (name, handle) was never retried. Later: a busy
 // info lookup still copied frames; a missing named mutex counted as locked;
 // a successful open cleared the pair's failures even if the lock was lost
-// again right after, so the pause never grew.
+// again right after, so the pause never grew. An "Active sender" choice
+// (follow Spout's active sender until it stops) was removed before the first
+// release for the reason given under "target sender".
 //
 // Why not the SDK's spoutDX receiver: it sleeps 67 ms in ReleaseReceiver(),
 // which runs whenever the sender changes size or stops. On the OBS graphics
@@ -87,7 +84,7 @@
 namespace nsuite::spout {
 namespace {
 
-constexpr const char *kSender = "sender"; // "" = follow the active sender
+constexpr const char *kSender = "sender"; // "" = none selected
 constexpr const char *kPremultiplied = "premultiplied";
 constexpr const char *kRefresh = "refresh";
 constexpr const char *kStatus = "status";
@@ -138,7 +135,6 @@ struct Capture {
 	RetryPolicy retry;
 	std::string connected_name; // empty when not connected
 	uint32_t connected_handle = 0;
-	bool connected_follows_active = false;
 	gs_texture_t *shared = nullptr;
 	gs_texture_t *copy = nullptr;
 	bool have_frame = false;
@@ -186,7 +182,6 @@ void disconnect(Capture *c)
 	obs_leave_graphics();
 	c->connected_name.clear();
 	c->connected_handle = 0;
-	c->connected_follows_active = false;
 	c->width = 0;
 	c->height = 0;
 }
@@ -196,7 +191,7 @@ void disconnect(Capture *c)
 // RGBA32F), so a connection that cannot work allocates nothing on each retry.
 // On failure sets the status and `why` (for the log; the caller logs only the
 // first failure of a (name, handle), see step 2).
-bool connect(Capture *c, const std::string &name, uint32_t handle, bool follows_active, std::string &why)
+bool connect(Capture *c, const std::string &name, uint32_t handle, std::string &why)
 {
 	const char *self = obs_source_get_name(c->source);
 	gs_texture_t *shared = gs_texture_open_shared(handle);
@@ -239,7 +234,6 @@ bool connect(Capture *c, const std::string &name, uint32_t handle, bool follows_
 	c->copy = copy;
 	c->connected_name = name;
 	c->connected_handle = handle;
-	c->connected_follows_active = follows_active;
 	c->have_frame = false;
 	c->width = w;
 	c->height = h;
@@ -290,20 +284,10 @@ void receive(Capture *c)
 		std::lock_guard<std::mutex> lock(c->settings_mutex);
 		target = c->sender_setting;
 	}
-	const bool follow_active = target.empty();
-	if (follow_active && !(c->connected_follows_active && !c->connected_name.empty())) {
-		switch (active_sender(target)) {
-		case Lookup::Busy:
-			return; // keep the connection and its last frame (step 1)
-		case Lookup::Missing:
-			disconnect(c);
-			set_status(c, T("Status.NoSender"));
-			return;
-		case Lookup::Found:
-			break;
-		}
-	} else if (follow_active) {
-		target = c->connected_name; // stick to the sender found
+	if (target.empty()) {
+		disconnect(c);
+		set_status(c, T("Status.NoSelection"));
+		return;
 	}
 
 	uint32_t handle = 0;
@@ -323,18 +307,14 @@ void receive(Capture *c)
 		return;
 	}
 
-	if (target == c->connected_name && handle == c->connected_handle) {
-		// Same connection; the setting may have switched between a name and
-		// "active" (see "target sender").
-		c->connected_follows_active = follow_active;
-	} else {
+	if (target != c->connected_name || handle != c->connected_handle) {
 		disconnect(c);
 		std::string why;
 		// The graphics context only for an actual attempt, not for every
 		// tick of a retry pause.
 		const Attempt attempt = try_connect(c->retry, target, handle, os_gettime_ns(), [&] {
 			obs_enter_graphics();
-			const bool ok = connect(c, target, handle, follow_active, why);
+			const bool ok = connect(c, target, handle, why);
 			obs_leave_graphics();
 			return ok;
 		});
@@ -401,7 +381,7 @@ void *capture_create(obs_data_t *settings, obs_source_t *source)
 {
 	Capture *c = new Capture;
 	c->source = source;
-	c->status = T("Status.NoSender");
+	c->status = T("Status.NoSelection");
 	capture_update(c, settings);
 	return c;
 }
@@ -426,7 +406,7 @@ void capture_defaults(obs_data_t *settings)
 void fill_sender_list(obs_property_t *list, const std::string &selected)
 {
 	obs_property_list_clear(list);
-	obs_property_list_add_string(list, T("Sender.Active"), "");
+	obs_property_list_add_string(list, T("Sender.Select"), "");
 	bool found = selected.empty();
 	for (const std::string &name : sender_names()) {
 		obs_property_list_add_string(list, name.c_str(), name.c_str());

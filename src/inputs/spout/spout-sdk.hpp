@@ -10,8 +10,6 @@
 // SDK's object names and layout but a zero timeout:
 //   "<name>"                    memory map starting with the sender's
 //                               SharedTextureInfo, guarded by "<name>_mutex"
-//   "ActiveSenderName"          memory map holding the active sender's name,
-//                               guarded by "ActiveSenderName_mutex"
 //   "<name>_SpoutAccessMutex"   texture access lock, unless the texture has a
 //                               keyed mutex (then key 0 of that)
 // From the SDK itself come the sender list (spoutSenderNames) and the frame
@@ -38,10 +36,6 @@ std::vector<std::string> sender_names();
 // Result of a lookup that does not wait. Busy: another process holds the lock
 // right now; the sender may well be running, so keep what is known.
 enum class Lookup { Found, Busy, Missing };
-
-// Spout's active sender (the one receivers without a sender name use).
-// Missing if there is none. Does not check that it still runs.
-Lookup active_sender(std::string &name);
 
 // The share handle the sender publishes: the legacy (non-NT) D3D11 shared
 // handle of its texture, 0 for CPU memory sharing. Read from the start of the
