@@ -1,5 +1,5 @@
 obs-nsuite - plugins for OBS Studio
-https://github.com/nnshx/obs-nsuite
+https://github.com/nnsh-x/obs-nsuite
 
 (한국어 안내는 아래에 있습니다.)
 
@@ -63,7 +63,7 @@ LICENSE
 ------------------------------------------------------------------------
 
 obs-nsuite - OBS Studio용 플러그인 모음
-https://github.com/nnshx/obs-nsuite
+https://github.com/nnsh-x/obs-nsuite
 
 요구 사항
   - Windows 10 / 11 (64비트)

@@ -19,7 +19,7 @@ A collection of plugins for OBS Studio.
 
 ## Installation
 
-1. Download `obs-nsuite-<version>-windows-x64.zip` from [Releases](https://github.com/nnshx/obs-nsuite/releases) and close OBS.
+1. Download `obs-nsuite-<version>-windows-x64.zip` from [Releases](https://github.com/nnsh-x/obs-nsuite/releases) and close OBS.
 2. Extract the zip into `C:\ProgramData\obs-studio\plugins\` (create the folder if it does not exist). You should end up with `C:\ProgramData\obs-studio\plugins\obs-nsuite\obs-nsuite.dll`.
    - Portable OBS (the OBS folder contains `portable_mode.txt`) does not read `C:\ProgramData`; extract into `<OBS folder>\plugins\` instead.
 3. Start OBS. The filters appear in the filter list of a source, and Spout Capture in the list of sources you can add.
